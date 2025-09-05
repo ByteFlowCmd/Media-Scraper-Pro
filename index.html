@@ -1,0 +1,1129 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Media Scraper Pro - Movies & TV Series</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Alpine.js -->
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    
+    <!-- Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- JSZip for creating zip files -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    
+    <!-- FileSaver.js for downloading files -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+
+    <style>
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e1e1e;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #4a4a4a;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #5a5a5a;
+        }
+
+        /* Loading animation */
+        @keyframes pulse-opacity {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        .loading-pulse {
+            animation: pulse-opacity 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+
+        /* Gradient animations */
+        @keyframes gradient-shift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        .animated-gradient {
+            background: linear-gradient(270deg, #667eea, #764ba2, #f093fb);
+            background-size: 200% 200%;
+            animation: gradient-shift 3s ease infinite;
+        }
+
+        /* Tab indicator animation */
+        .tab-indicator {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* Card hover effects */
+        .card-hover {
+            transition: all 0.3s ease;
+        }
+        .card-hover:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Smooth transitions */
+        .transition-smooth {
+            transition: all 0.2s ease;
+        }
+
+        /* Glow effect */
+        .glow {
+            box-shadow: 0 0 20px rgba(74, 158, 255, 0.3);
+        }
+    </style>
+
+    <script>
+        // Tailwind config for dark mode
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        'dark-primary': '#1e1e1e',
+                        'dark-secondary': '#252525',
+                        'dark-tertiary': '#2d2d2d',
+                        'dark-border': '#404040',
+                        'movie-blue': '#4a9eff',
+                        'series-purple': '#9b59b6',
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-dark-primary text-gray-200 min-h-screen">
+    <div x-data="mediaApp()" x-init="init()" class="container mx-auto px-4 py-6 max-w-7xl">
+        
+        <!-- Enhanced Header with Animation -->
+        <header class="bg-dark-secondary rounded-lg p-6 mb-6 shadow-2xl overflow-hidden relative">
+            <div class="absolute inset-0 animated-gradient opacity-10"></div>
+            <div class="relative flex items-center justify-between flex-wrap gap-4">
+                <h1 class="text-3xl md:text-4xl font-bold flex items-center gap-3">
+                    <span class="text-4xl animate-pulse">🎬</span>
+                    <span class="bg-gradient-to-r from-blue-400 to-purple-600 bg-clip-text text-transparent">
+                        Media Scraper Pro
+                    </span>
+                </h1>
+                <div class="flex items-center gap-4">
+                    <div class="text-sm text-gray-400">
+                        <i class="fas fa-globe mr-1"></i>
+                        <span>Web Edition</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="inline-block w-2 h-2 bg-green-400 rounded-full animate-pulse"></span>
+                        <span class="text-xs text-gray-400">API Connected</span>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Enhanced Media Type Selector with Icons and Colors -->
+        <div class="bg-dark-secondary rounded-lg mb-6 shadow-xl overflow-hidden">
+            <div class="flex relative">
+                <!-- Animated Tab Indicator -->
+                <div class="absolute bottom-0 h-1 tab-indicator"
+                     :class="activeTab === 'movies' ? 'bg-movie-blue' : 'bg-series-purple'"
+                     :style="`transform: translateX(${activeTab === 'movies' ? '0' : '100'}%); width: 50%;`">
+                </div>
+                
+                <!-- Movie Tab -->
+                <button @click="switchTab('movies')"
+                        :class="activeTab === 'movies' ? 'bg-dark-tertiary text-movie-blue' : 'text-gray-400 hover:text-gray-200 hover:bg-dark-tertiary'"
+                        class="flex-1 py-5 px-6 transition-smooth relative group">
+                    <div class="flex items-center justify-center gap-3">
+                        <div class="text-3xl transform group-hover:scale-110 transition-smooth">
+                            <i class="fas fa-film"></i>
+                        </div>
+                        <div>
+                            <div class="font-bold text-lg">Movies</div>
+                            <div class="text-xs opacity-75">Feature Films</div>
+                        </div>
+                    </div>
+                    <div x-show="activeTab === 'movies'" 
+                         x-transition
+                         class="absolute top-0 right-4 text-xs bg-movie-blue text-white px-2 py-1 rounded-full">
+                        Active
+                    </div>
+                </button>
+                
+                <!-- TV Series Tab -->
+                <button @click="switchTab('series')"
+                        :class="activeTab === 'series' ? 'bg-dark-tertiary text-series-purple' : 'text-gray-400 hover:text-gray-200 hover:bg-dark-tertiary'"
+                        class="flex-1 py-5 px-6 transition-smooth relative group">
+                    <div class="flex items-center justify-center gap-3">
+                        <div class="text-3xl transform group-hover:scale-110 transition-smooth">
+                            <i class="fas fa-tv"></i>
+                        </div>
+                        <div>
+                            <div class="font-bold text-lg">TV Series</div>
+                            <div class="text-xs opacity-75">Shows & Episodes</div>
+                        </div>
+                    </div>
+                    <div x-show="activeTab === 'series'" 
+                         x-transition
+                         class="absolute top-0 right-4 text-xs bg-series-purple text-white px-2 py-1 rounded-full">
+                        Active
+                    </div>
+                </button>
+            </div>
+        </div>
+
+        <!-- Search Section with Dynamic Styling -->
+        <div class="bg-dark-secondary rounded-lg p-6 mb-6 shadow-xl card-hover"
+             :class="activeTab === 'movies' ? 'border-l-4 border-movie-blue' : 'border-l-4 border-series-purple'">
+            
+            <!-- Search Header -->
+            <div class="flex items-center gap-2 mb-4">
+                <i :class="activeTab === 'movies' ? 'fas fa-search text-movie-blue' : 'fas fa-search text-series-purple'"></i>
+                <h2 class="text-lg font-semibold">
+                    Search <span x-text="activeTab === 'movies' ? 'Movies' : 'TV Series'"></span>
+                </h2>
+            </div>
+
+            <div class="flex flex-col md:flex-row gap-4">
+                <div class="flex-1">
+                    <label class="block text-sm font-medium mb-2 text-gray-300">
+                        <span x-text="activeTab === 'movies' ? 'Movie Title' : 'TV Series Title'"></span>
+                    </label>
+                    <div class="relative">
+                        <input 
+                            type="text"
+                            x-model="searchQuery"
+                            @keyup.enter="search()"
+                            :placeholder="activeTab === 'movies' ? 'e.g., Inception' : 'e.g., Breaking Bad'"
+                            class="w-full px-4 py-3 pl-10 bg-dark-tertiary border border-dark-border rounded-lg focus:outline-none focus:ring-2 text-white placeholder-gray-500 transition-smooth"
+                            :class="activeTab === 'movies' ? 'focus:ring-movie-blue focus:border-movie-blue' : 'focus:ring-series-purple focus:border-series-purple'"
+                        >
+                        <i :class="activeTab === 'movies' ? 'fas fa-film text-movie-blue' : 'fas fa-tv text-series-purple'" 
+                           class="absolute left-3 top-1/2 transform -translate-y-1/2"></i>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Action Buttons with Dynamic Colors -->
+            <div class="flex flex-wrap gap-3 mt-6">
+                <button 
+                    @click="search()"
+                    :disabled="loading"
+                    :class="activeTab === 'movies' ? 'bg-movie-blue hover:bg-blue-600' : 'bg-series-purple hover:bg-purple-700'"
+                    class="px-6 py-3 rounded-lg font-semibold flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed transform hover:scale-105 shadow-lg transition-smooth text-white">
+                    <i class="fas fa-search"></i>
+                    <span>Search <span x-text="activeTab === 'movies' ? 'Movies' : 'Series'"></span></span>
+                </button>
+                
+                <button 
+                    @click="$refs.fileInput.click()"
+                    :disabled="loading"
+                    class="px-6 py-3 bg-gray-600 hover:bg-gray-700 rounded-lg font-semibold flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed transform hover:scale-105 shadow-lg transition-smooth text-white">
+                    <i class="fas fa-file-upload"></i>
+                    <span>Load List</span>
+                </button>
+                <input type="file" x-ref="fileInput" @change="loadList($event)" accept=".txt" class="hidden">
+                
+                <button 
+                    @click="clearAll()"
+                    class="px-6 py-3 bg-red-600 hover:bg-red-700 rounded-lg font-semibold flex items-center gap-2 transform hover:scale-105 shadow-lg transition-smooth text-white">
+                    <i class="fas fa-trash"></i>
+                    <span>Clear</span>
+                </button>
+                
+                <button 
+                    @click="downloadAllResults()"
+                    x-show="results.length > 0"
+                    x-transition
+                    class="px-6 py-3 bg-green-600 hover:bg-green-700 rounded-lg font-semibold flex items-center gap-2 transform hover:scale-105 shadow-lg transition-smooth text-white">
+                    <i class="fas fa-download"></i>
+                    <span>Download All</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Statistics Cards -->
+        <div x-show="results.length > 0" x-transition class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+            <div class="bg-dark-secondary rounded-lg p-4 text-center card-hover">
+                <div class="text-2xl font-bold" :class="activeTab === 'movies' ? 'text-movie-blue' : 'text-series-purple'">
+                    <span x-text="results.length"></span>
+                </div>
+                <div class="text-xs text-gray-400">Total Results</div>
+            </div>
+            <div class="bg-dark-secondary rounded-lg p-4 text-center card-hover">
+                <div class="text-2xl font-bold text-yellow-400">
+                    <span x-text="averageRating"></span>
+                </div>
+                <div class="text-xs text-gray-400">Avg Rating</div>
+            </div>
+            <div class="bg-dark-secondary rounded-lg p-4 text-center card-hover" x-show="activeTab === 'movies'">
+                <div class="text-2xl font-bold text-green-400">
+                    <span x-text="totalRuntime"></span>
+                </div>
+                <div class="text-xs text-gray-400">Total Runtime</div>
+            </div>
+            <div class="bg-dark-secondary rounded-lg p-4 text-center card-hover" x-show="activeTab === 'series'">
+                <div class="text-2xl font-bold text-orange-400">
+                    <span x-text="totalSeasons"></span>
+                </div>
+                <div class="text-xs text-gray-400">Total Seasons</div>
+            </div>
+            <div class="bg-dark-secondary rounded-lg p-4 text-center card-hover">
+                <div class="text-2xl font-bold text-cyan-400">
+                    <span x-text="Object.keys(cache).length"></span>
+                </div>
+                <div class="text-xs text-gray-400">Cached Items</div>
+            </div>
+        </div>
+
+        <!-- Enhanced Status Bar -->
+        <div x-show="statusMessage" x-transition 
+             class="rounded-lg px-4 py-3 mb-6 flex items-center justify-between shadow-lg"
+             :class="statusType === 'error' ? 'bg-red-900/50 border border-red-600' : 
+                     statusType === 'success' ? 'bg-green-900/50 border border-green-600' : 
+                     'bg-dark-tertiary'">
+            <div class="flex items-center gap-3">
+                <i :class="statusType === 'error' ? 'fas fa-exclamation-circle text-red-400' : 
+                          statusType === 'success' ? 'fas fa-check-circle text-green-400' : 
+                          'fas fa-info-circle text-blue-400'"></i>
+                <span x-text="statusMessage" class="text-sm"></span>
+            </div>
+            <span x-show="loading" class="loading-pulse">
+                <i class="fas fa-spinner fa-spin"></i>
+            </span>
+        </div>
+
+        <!-- Enhanced Results Table -->
+        <div class="bg-dark-secondary rounded-lg shadow-xl overflow-hidden card-hover" 
+             x-show="results.length > 0" x-transition>
+            <div class="p-6">
+                <h2 class="text-xl font-bold mb-4 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <i :class="activeTab === 'movies' ? 'fas fa-film text-movie-blue' : 'fas fa-tv text-series-purple'"></i>
+                        <span x-text="activeTab === 'movies' ? 'Movie Results' : 'TV Series Results'"></span>
+                        <span class="text-sm font-normal text-gray-400">(<span x-text="results.length"></span> items)</span>
+                    </div>
+                    <button @click="sortResults()" class="text-sm text-gray-400 hover:text-white transition-smooth">
+                        <i class="fas fa-sort"></i> Sort by Rating
+                    </button>
+                </h2>
+                
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left">
+                        <thead class="bg-dark-tertiary">
+                            <tr>
+                                <th class="px-4 py-3 font-semibold text-gray-300">
+                                    <i :class="activeTab === 'movies' ? 'fas fa-film text-movie-blue mr-2' : 'fas fa-tv text-series-purple mr-2'"></i>
+                                    Title
+                                </th>
+                                <th class="px-4 py-3 font-semibold text-gray-300 hidden md:table-cell">
+                                    <i class="fas fa-calendar mr-2"></i>
+                                    <span x-text="activeTab === 'movies' ? 'Year' : 'First Aired'"></span>
+                                </th>
+                                <th class="px-4 py-3 font-semibold text-gray-300 hidden lg:table-cell">
+                                    <i :class="activeTab === 'movies' ? 'fas fa-user mr-2' : 'fas fa-info-circle mr-2'"></i>
+                                    <span x-text="activeTab === 'movies' ? 'Director' : 'Status'"></span>
+                                </th>
+                                <th class="px-4 py-3 font-semibold text-gray-300">
+                                    <i class="fas fa-star text-yellow-400 mr-2"></i>
+                                    Rating
+                                </th>
+                                <th class="px-4 py-3 font-semibold text-gray-300 hidden xl:table-cell">
+                                    <i :class="activeTab === 'movies' ? 'fas fa-tags mr-2' : 'fas fa-layer-group mr-2'"></i>
+                                    <span x-text="activeTab === 'movies' ? 'Genres' : 'Seasons'"></span>
+                                </th>
+                                <th class="px-4 py-3 font-semibold text-gray-300 text-center">
+                                    <i class="fas fa-cog mr-2"></i>
+                                    Actions
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-dark-border">
+                            <template x-for="item in results" :key="item.id">
+                                <tr class="hover:bg-dark-tertiary cursor-pointer transition-smooth group">
+                                    <td class="px-4 py-3">
+                                        <div class="flex items-center gap-2">
+                                            <div class="w-1 h-8 rounded-full opacity-0 group-hover:opacity-100 transition-smooth"
+                                                 :class="activeTab === 'movies' ? 'bg-movie-blue' : 'bg-series-purple'"></div>
+                                            <div>
+                                                <div class="font-medium" x-text="item.title || item.name"></div>
+                                                <div class="text-xs text-gray-400 md:hidden" 
+                                                     x-text="item.release_date?.substring(0, 4) || item.first_air_date?.substring(0, 4)"></div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="px-4 py-3 hidden md:table-cell" 
+                                        x-text="item.release_date?.substring(0, 4) || item.first_air_date?.substring(0, 4) || 'N/A'"></td>
+                                    <td class="px-4 py-3 hidden lg:table-cell">
+                                        <span x-text="item.director || item.status || 'N/A'"
+                                              :class="item.status === 'Ended' ? 'text-red-400' : 
+                                                      item.status === 'Returning Series' ? 'text-green-400' : ''"></span>
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        <div class="flex items-center gap-1">
+                                            <i class="fas fa-star text-yellow-400 text-sm"></i>
+                                            <span class="font-semibold" x-text="item.vote_average?.toFixed(1) || 'N/A'"></span>
+                                        </div>
+                                    </td>
+                                    <td class="px-4 py-3 hidden xl:table-cell">
+                                        <template x-if="activeTab === 'movies'">
+                                            <div class="flex flex-wrap gap-1">
+                                                <template x-for="genre in (item.genres || []).slice(0, 3)" :key="genre">
+                                                    <span class="text-xs bg-movie-blue/20 text-movie-blue px-2 py-1 rounded" 
+                                                          x-text="genre"></span>
+                                                </template>
+                                            </div>
+                                        </template>
+                                        <template x-if="activeTab === 'series'">
+                                            <div class="flex items-center gap-2">
+                                                <span class="text-sm font-semibold" x-text="item.number_of_seasons"></span>
+                                                <span class="text-xs text-gray-400">seasons</span>
+                                            </div>
+                                        </template>
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        <div class="flex gap-2 justify-center">
+                                            <button 
+                                                @click="viewDetails(item)"
+                                                class="p-2 rounded text-sm transition-smooth hover:scale-110"
+                                                :class="activeTab === 'movies' ? 'bg-movie-blue hover:bg-blue-600' : 'bg-series-purple hover:bg-purple-700'"
+                                                title="View Details">
+                                                <i class="fas fa-eye"></i>
+                                            </button>
+                                            <button 
+                                                @click="downloadItem(item)"
+                                                class="p-2 bg-green-600 hover:bg-green-700 rounded text-sm transition-smooth hover:scale-110"
+                                                title="Download">
+                                                <i class="fas fa-download"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Enhanced Details Modal -->
+        <div x-show="selectedItem" x-transition @click.away="selectedItem = null" 
+             class="fixed inset-0 bg-black bg-opacity-75 backdrop-blur-sm flex items-center justify-center p-4 z-50"
+             x-cloak>
+            <div class="bg-dark-secondary rounded-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto shadow-2xl" 
+                 @click.stop>
+                <template x-if="selectedItem">
+                    <div>
+                        <!-- Modal Header with Gradient -->
+                        <div class="sticky top-0 bg-gradient-to-r p-6 flex justify-between items-center"
+                             :class="selectedItem.title ? 'from-movie-blue/20 to-transparent' : 'from-series-purple/20 to-transparent'">
+                            <h3 class="text-2xl font-bold flex items-center gap-3">
+                                <i :class="selectedItem.title ? 'fas fa-film text-movie-blue' : 'fas fa-tv text-series-purple'"></i>
+                                <span x-text="selectedItem.title || selectedItem.name"></span>
+                            </h3>
+                            <button @click="selectedItem = null" 
+                                    class="text-gray-400 hover:text-white transition-smooth hover:rotate-90">
+                                <i class="fas fa-times text-xl"></i>
+                            </button>
+                        </div>
+                        
+                        <!-- Modal Content -->
+                        <div class="p-6">
+                            <div class="grid md:grid-cols-3 gap-6">
+                                <!-- Poster with Shadow -->
+                                <div class="md:col-span-1">
+                                    <img :src="selectedItem.poster_url" 
+                                         :alt="selectedItem.title || selectedItem.name" 
+                                         class="w-full rounded-lg shadow-2xl"
+                                         onerror="this.src='https://via.placeholder.com/300x450?text=No+Poster'">
+                                    <div class="mt-4 flex gap-2">
+                                        <button @click="downloadItem(selectedItem)" 
+                                                class="flex-1 px-4 py-2 bg-green-600 hover:bg-green-700 rounded-lg font-semibold transition-smooth">
+                                            <i class="fas fa-download mr-2"></i>Download
+                                        </button>
+                                    </div>
+                                </div>
+                                
+                                <!-- Details Grid -->
+                                <div class="md:col-span-2 space-y-4">
+                                    <!-- Movie Details -->
+                                    <template x-if="selectedItem.title">
+                                        <div class="grid grid-cols-2 gap-4">
+                                            <div class="bg-dark-tertiary rounded-lg p-3">
+                                                <span class="text-xs text-gray-400">Release Date</span>
+                                                <div class="font-semibold" x-text="selectedItem.release_date || 'N/A'"></div>
+                                            </div>
+                                            <div class="bg-dark-tertiary rounded-lg p-3">
+                                                <span class="text-xs text-gray-400">Runtime</span>
+                                                <div class="font-semibold" x-text="(selectedItem.runtime || 'N/A') + ' min'"></div>
+                                            </div>
+                                            <div class="bg-dark-tertiary rounded-lg p-3">
+                                                <span class="text-xs text-gray-400">Director</span>
+                                                <div class="font-semibold" x-text="selectedItem.director || 'N/A'"></div>
+                                            </div>
+                                            <div class="bg-dark-tertiary rounded-lg p-3">
+                                                <span class="text-xs text-gray-400">Rating</span>
+                                                <div class="font-semibold flex items-center gap-1">
+                                                    <i class="fas fa-star text-yellow-400"></i>
+                                                    <span x-text="(selectedItem.vote_average?.toFixed(1) || 'N/A') + '/10'"></span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </template>
+                                    
+                                    <!-- TV Series Details -->
+                                    <template x-if="selectedItem.name">
+                                        <div class="grid grid-cols-2 gap-4">
+                                            <div class="bg-dark-tertiary rounded-lg p-3">
+                                                <span class="text-xs text-gray-400">First Aired</span>
+                                                <div class="font-semibold" x-text="selectedItem.first_air_date || 'N/A'"></div>
+                                            </div>
+                                            <div class="bg-dark-tertiary rounded-lg p-3">
+                                                <span class="text-xs text-gray-400">Status</span>
+                                                <div class="font-semibold" x-text="selectedItem.status || 'N/A'"></div>
+                                            </div>
+                                            <div class="bg-dark-tertiary rounded-lg p-3">
+                                                <span class="text-xs text-gray-400">Seasons</span>
+                                                <div class="font-semibold" x-text="selectedItem.number_of_seasons || 'N/A'"></div>
+                                            </div>
+                                            <div class="bg-dark-tertiary rounded-lg p-3">
+                                                <span class="text-xs text-gray-400">Episodes</span>
+                                                <div class="font-semibold" x-text="selectedItem.number_of_episodes || 'N/A'"></div>
+                                            </div>
+                                            <div class="bg-dark-tertiary rounded-lg p-3 col-span-2">
+                                                <span class="text-xs text-gray-400">Created By</span>
+                                                <div class="font-semibold" x-text="(selectedItem.created_by || []).join(', ') || 'N/A'"></div>
+                                            </div>
+                                        </div>
+                                    </template>
+                                    
+                                    <!-- Common Details -->
+                                    <div class="space-y-3">
+                                        <div>
+                                            <h4 class="text-sm text-gray-400 mb-1">Genres</h4>
+                                            <div class="flex flex-wrap gap-2">
+                                                <template x-for="genre in (selectedItem.genres || [])" :key="genre">
+                                                    <span class="px-3 py-1 rounded-full text-sm"
+                                                          :class="selectedItem.title ? 'bg-movie-blue/20 text-movie-blue' : 'bg-series-purple/20 text-series-purple'"
+                                                          x-text="genre"></span>
+                                                </template>
+                                            </div>
+                                        </div>
+                                        
+                                        <div x-show="selectedItem.actors">
+                                            <h4 class="text-sm text-gray-400 mb-1">Cast</h4>
+                                            <p class="text-sm" x-text="(selectedItem.actors || []).join(', ') || 'N/A'"></p>
+                                        </div>
+                                        
+                                        <div>
+                                            <h4 class="text-sm text-gray-400 mb-2">Overview</h4>
+                                            <p class="text-sm leading-relaxed bg-dark-tertiary rounded-lg p-4" 
+                                               x-text="selectedItem.overview || 'No overview available'"></p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <footer class="text-center py-6 mt-12 text-gray-400 text-sm">
+            <div class="flex items-center justify-center gap-2 mb-2">
+                <i class="fas fa-film text-movie-blue"></i>
+                <span class="text-gray-600">•</span>
+                <i class="fas fa-tv text-series-purple"></i>
+            </div>
+            <p>© 2025 ByteFlowCmd | Powered by TMDB API</p>
+            <p class="text-xs mt-2 opacity-75">Download Movies & TV Series Information</p>
+        </footer>
+    </div>
+
+    <script>
+        function mediaApp() {
+            return {
+                // TMDB API Configuration
+                apiKey: '12cf39a5a9e5a2199b5a659a70f158c2',
+                baseUrl: 'https://api.themoviedb.org/3',
+                imageBaseUrl: 'https://image.tmdb.org/t/p',
+                
+                // App State
+                activeTab: 'movies', // 'movies' or 'series'
+                searchQuery: '',
+                results: [],
+                selectedItem: null,
+                loading: false,
+                statusMessage: '',
+                statusType: 'info', // 'info', 'success', 'error'
+                cache: {},
+
+                // Computed Statistics
+                get averageRating() {
+                    if (this.results.length === 0) return '0.0';
+                    const sum = this.results.reduce((acc, item) => acc + (item.vote_average || 0), 0);
+                    return (sum / this.results.length).toFixed(1);
+                },
+
+                get totalRuntime() {
+                    const sum = this.results.reduce((acc, movie) => acc + (movie.runtime || 0), 0);
+                    const hours = Math.floor(sum / 60);
+                    const minutes = sum % 60;
+                    return `${hours}h ${minutes}m`;
+                },
+
+                get totalSeasons() {
+                    return this.results.reduce((acc, series) => acc + (series.number_of_seasons || 0), 0);
+                },
+
+                init() {
+                    this.showStatus('Welcome to Media Scraper Pro! Ready to search...', 'success');
+                    this.testApiConnection();
+                },
+
+                switchTab(tab) {
+                    this.activeTab = tab;
+                    this.clearAll();
+                    this.showStatus(`Switched to ${tab === 'movies' ? 'Movies' : 'TV Series'} mode`, 'info');
+                },
+
+                async testApiConnection() {
+                    try {
+                        const response = await fetch(`${this.baseUrl}/configuration?api_key=${this.apiKey}`);
+                        if (!response.ok) {
+                            this.showStatus('⚠️ API connection issue. Please check API key.', 'error');
+                        }
+                    } catch (error) {
+                        console.error('API test failed:', error);
+                        this.showStatus('Failed to connect to TMDB API', 'error');
+                    }
+                },
+
+                async search() {
+                    if (this.activeTab === 'movies') {
+                        await this.searchMovies();
+                    } else {
+                        await this.searchTVSeries();
+                    }
+                },
+
+                async searchMovies() {
+                    if (!this.searchQuery.trim()) {
+                        this.showStatus('Please enter a movie title', 'error');
+                        return;
+                    }
+
+                    this.loading = true;
+                    this.results = [];
+                    
+                    const match = this.searchQuery.match(/(.+?)\s*KATEX_INLINE_OPEN(\d{4})KATEX_INLINE_CLOSE/);
+                    let title, year;
+                    
+                    if (match) {
+                        title = match[1].trim();
+                        year = match[2];
+                    } else {
+                        title = this.searchQuery.trim();
+                        year = null;
+                    }
+
+                    this.showStatus(`🔍 Searching for movies: "${title}"${year ? ` (${year})` : ''}...`, 'info');
+
+                    try {
+                        const cacheKey = `movie_${title}_${year || ''}`;
+                        if (this.cache[cacheKey]) {
+                            this.results = this.cache[cacheKey];
+                            this.showStatus(`✅ Found ${this.results.length} cached movie results`, 'success');
+                            this.loading = false;
+                            return;
+                        }
+
+                        const searchUrl = `${this.baseUrl}/search/movie?api_key=${this.apiKey}&query=${encodeURIComponent(title)}${year ? `&year=${year}` : ''}`;
+                        const response = await fetch(searchUrl);
+                        const data = await response.json();
+
+                        if (data.results && data.results.length > 0) {
+                            const detailedMovies = await Promise.all(
+                                data.results.slice(0, 10).map(movie => this.getMovieDetails(movie.id))
+                            );
+
+                            this.results = detailedMovies.filter(movie => movie !== null);
+                            this.cache[cacheKey] = this.results;
+                            this.showStatus(`✅ Found ${this.results.length} movies`, 'success');
+                        } else {
+                            this.showStatus('No movies found', 'error');
+                        }
+                    } catch (error) {
+                        console.error('Search error:', error);
+                        this.showStatus('Search failed. Please try again.', 'error');
+                    } finally {
+                        this.loading = false;
+                    }
+                },
+
+                async searchTVSeries() {
+                    if (!this.searchQuery.trim()) {
+                        this.showStatus('Please enter a TV series title', 'error');
+                        return;
+                    }
+
+                    this.loading = true;
+                    this.results = [];
+                    
+                    const match = this.searchQuery.match(/(.+?)\s*KATEX_INLINE_OPEN(\d{4})KATEX_INLINE_CLOSE/);
+                    let title, year;
+                    
+                    if (match) {
+                        title = match[1].trim();
+                        year = match[2];
+                    } else {
+                        title = this.searchQuery.trim();
+                        year = null;
+                    }
+
+                    this.showStatus(`🔍 Searching for TV series: "${title}"${year ? ` (${year})` : ''}...`, 'info');
+
+                    try {
+                        const cacheKey = `series_${title}_${year || ''}`;
+                        if (this.cache[cacheKey]) {
+                            this.results = this.cache[cacheKey];
+                            this.showStatus(`✅ Found ${this.results.length} cached TV series results`, 'success');
+                            this.loading = false;
+                            return;
+                        }
+
+                        const searchUrl = `${this.baseUrl}/search/tv?api_key=${this.apiKey}&query=${encodeURIComponent(title)}${year ? `&first_air_date_year=${year}` : ''}`;
+                        const response = await fetch(searchUrl);
+                        const data = await response.json();
+
+                        if (data.results && data.results.length > 0) {
+                            const detailedSeries = await Promise.all(
+                                data.results.slice(0, 5).map(series => this.getSeriesDetails(series.id))
+                            );
+
+                            this.results = detailedSeries.filter(series => series !== null);
+                            this.cache[cacheKey] = this.results;
+                            this.showStatus(`✅ Found ${this.results.length} TV series`, 'success');
+                        } else {
+                            this.showStatus('No TV series found', 'error');
+                        }
+                    } catch (error) {
+                        console.error('Search error:', error);
+                        this.showStatus('Search failed. Please try again.', 'error');
+                    } finally {
+                        this.loading = false;
+                    }
+                },
+
+                async getMovieDetails(movieId) {
+                    try {
+                        const movieResponse = await fetch(`${this.baseUrl}/movie/${movieId}?api_key=${this.apiKey}`);
+                        const movieData = await movieResponse.json();
+
+                        const creditsResponse = await fetch(`${this.baseUrl}/movie/${movieId}/credits?api_key=${this.apiKey}`);
+                        const creditsData = await creditsResponse.json();
+
+                        const director = creditsData.crew?.find(person => person.job === 'Director');
+                        const actors = creditsData.cast?.slice(0, 5).map(actor => actor.name);
+
+                        return {
+                            id: movieData.id,
+                            title: movieData.title,
+                            original_title: movieData.original_title,
+                            overview: movieData.overview,
+                            release_date: movieData.release_date,
+                            runtime: movieData.runtime,
+                            vote_average: movieData.vote_average,
+                            genres: movieData.genres?.map(g => g.name),
+                            director: director?.name,
+                            actors: actors,
+                            poster_path: movieData.poster_path,
+                            backdrop_path: movieData.backdrop_path,
+                            poster_url: movieData.poster_path ? `${this.imageBaseUrl}/w342${movieData.poster_path}` : null,
+                            backdrop_url: movieData.backdrop_path ? `${this.imageBaseUrl}/w780${movieData.backdrop_path}` : null
+                        };
+                    } catch (error) {
+                        console.error(`Error fetching movie ${movieId}:`, error);
+                        return null;
+                    }
+                },
+
+                async getSeriesDetails(seriesId) {
+                    try {
+                        const seriesResponse = await fetch(`${this.baseUrl}/tv/${seriesId}?api_key=${this.apiKey}`);
+                        const seriesData = await seriesResponse.json();
+
+                        const creditsResponse = await fetch(`${this.baseUrl}/tv/${seriesId}/credits?api_key=${this.apiKey}`);
+                        const creditsData = await creditsResponse.json();
+
+                        const contentRatingsResponse = await fetch(`${this.baseUrl}/tv/${seriesId}/content_ratings?api_key=${this.apiKey}`);
+                        const ratingsData = await contentRatingsResponse.json();
+
+                        let contentRating = 'N/A';
+                        for (const rating of ratingsData.results || []) {
+                            if (rating.iso_3166_1 === 'US') {
+                                contentRating = rating.rating;
+                                break;
+                            }
+                        }
+
+                        // Get all episodes for all seasons
+                        const episodes = [];
+                        for (let i = 1; i <= seriesData.number_of_seasons; i++) {
+                            const seasonEpisodes = await this.getSeasonEpisodes(seriesId, i);
+                            episodes.push(...seasonEpisodes);
+                        }
+
+                        return {
+                            id: seriesData.id,
+                            name: seriesData.name,
+                            original_name: seriesData.original_name,
+                            overview: seriesData.overview,
+                            first_air_date: seriesData.first_air_date,
+                            last_air_date: seriesData.last_air_date,
+                            status: seriesData.status,
+                            vote_average: seriesData.vote_average,
+                            genres: seriesData.genres?.map(g => g.name),
+                            number_of_seasons: seriesData.number_of_seasons,
+                            number_of_episodes: seriesData.number_of_episodes,
+                            content_rating: contentRating,
+                            created_by: seriesData.created_by?.map(c => c.name),
+                            networks: seriesData.networks?.map(n => n.name),
+                            episode_run_time: seriesData.episode_run_time,
+                            poster_path: seriesData.poster_path,
+                            backdrop_path: seriesData.backdrop_path,
+                            poster_url: seriesData.poster_path ? `${this.imageBaseUrl}/w342${seriesData.poster_path}` : null,
+                            backdrop_url: seriesData.backdrop_path ? `${this.imageBaseUrl}/w780${seriesData.backdrop_path}` : null,
+                            all_episodes: episodes
+                        };
+                    } catch (error) {
+                        console.error(`Error fetching series ${seriesId}:`, error);
+                        return null;
+                    }
+                },
+
+                async getSeasonEpisodes(seriesId, seasonNumber) {
+                    try {
+                        const response = await fetch(`${this.baseUrl}/tv/${seriesId}/season/${seasonNumber}?api_key=${this.apiKey}`);
+                        const data = await response.json();
+
+                        return data.episodes?.map(ep => ({
+                            season_number: seasonNumber,
+                            episode_number: ep.episode_number,
+                            name: ep.name,
+                            overview: ep.overview,
+                            air_date: ep.air_date,
+                            runtime: ep.runtime,
+                            vote_average: ep.vote_average
+                        })) || [];
+                    } catch (error) {
+                        console.error(`Error fetching season ${seasonNumber}:`, error);
+                        return [];
+                    }
+                },
+
+                async loadList(event) {
+                    const file = event.target.files[0];
+                    if (!file) return;
+
+                    this.loading = true;
+                    const itemType = this.activeTab === 'movies' ? 'movies' : 'TV series';
+                    this.showStatus(`📂 Loading ${itemType} list from file...`, 'info');
+
+                    try {
+                        const text = await file.text();
+                        const lines = text.split('\n').filter(line => line.trim());
+                        
+                        this.results = [];
+                        let processed = 0;
+
+                        for (const line of lines) {
+                            const match = line.match(/(.+?)\s*KATEX_INLINE_OPEN(\d{4})KATEX_INLINE_CLOSE/);
+                            let title, year;
+                            
+                            if (match) {
+                                title = match[1].trim();
+                                year = match[2];
+                            } else {
+                                title = line.trim();
+                                year = null;
+                            }
+
+                            this.showStatus(`Processing ${++processed}/${lines.length}: ${title}`, 'info');
+
+                            if (this.activeTab === 'movies') {
+                                const searchUrl = `${this.baseUrl}/search/movie?api_key=${this.apiKey}&query=${encodeURIComponent(title)}${year ? `&year=${year}` : ''}`;
+                                const response = await fetch(searchUrl);
+                                const data = await response.json();
+
+                                if (data.results && data.results.length > 0) {
+                                    const movieDetails = await this.getMovieDetails(data.results[0].id);
+                                    if (movieDetails) {
+                                        this.results.push(movieDetails);
+                                    }
+                                }
+                            } else {
+                                const searchUrl = `${this.baseUrl}/search/tv?api_key=${this.apiKey}&query=${encodeURIComponent(title)}${year ? `&first_air_date_year=${year}` : ''}`;
+                                const response = await fetch(searchUrl);
+                                const data = await response.json();
+
+                                if (data.results && data.results.length > 0) {
+                                    const seriesDetails = await this.getSeriesDetails(data.results[0].id);
+                                    if (seriesDetails) {
+                                        this.results.push(seriesDetails);
+                                    }
+                                }
+                            }
+
+                            await new Promise(resolve => setTimeout(resolve, 250));
+                        }
+
+                        this.showStatus(`✅ Successfully loaded ${this.results.length} ${itemType} from file`, 'success');
+                    } catch (error) {
+                        console.error('Error loading file:', error);
+                        this.showStatus('Failed to load file', 'error');
+                    } finally {
+                        this.loading = false;
+                        event.target.value = '';
+                    }
+                },
+
+                viewDetails(item) {
+                    this.selectedItem = item;
+                },
+
+                async downloadItem(item) {
+                    const itemType = item.title ? 'movie' : 'TV series';
+                    this.showStatus(`⬇️ Preparing download for ${item.title || item.name}...`, 'info');
+
+                    try {
+                        const zip = new JSZip();
+                        const folderName = this.sanitizeFilename(
+                            `${item.title || item.name} (${item.release_date?.substring(0, 4) || item.first_air_date?.substring(0, 4) || 'Unknown'})`
+                        );
+                        
+                        // Create info text file
+                        const infoText = item.title ? this.createMovieInfoText(item) : this.createSeriesInfoText(item);
+                        zip.file(`${folderName}/${item.title ? 'movie' : 'series'}_info.txt`, infoText);
+                        
+                        // Add episodes list for TV series
+                        if (item.name && item.all_episodes) {
+                            const episodesText = this.createEpisodesListText(item.all_episodes);
+                            zip.file(`${folderName}/episodes_list.txt`, episodesText);
+                        }
+                        
+                        // Try to download images
+                        if (item.poster_url) {
+                            try {
+                                const posterBlob = await this.fetchImage(item.poster_url);
+                                zip.file(`${folderName}/poster.jpg`, posterBlob);
+                            } catch (error) {
+                                console.error('Failed to download poster:', error);
+                            }
+                        }
+                        
+                        if (item.backdrop_url) {
+                            try {
+                                const backdropBlob = await this.fetchImage(item.backdrop_url);
+                                zip.file(`${folderName}/backdrop.jpg`, backdropBlob);
+                            } catch (error) {
+                                console.error('Failed to download backdrop:', error);
+                            }
+                        }
+                        
+                        const content = await zip.generateAsync({type: 'blob'});
+                        saveAs(content, `${folderName}.zip`);
+                        
+                        this.showStatus(`✅ Downloaded: ${item.title || item.name}`, 'success');
+                    } catch (error) {
+                        console.error('Download error:', error);
+                        this.showStatus('Download failed', 'error');
+                    }
+                },
+
+                async downloadAllResults() {
+                    if (this.results.length === 0) return;
+
+                    this.loading = true;
+                    const itemType = this.activeTab === 'movies' ? 'Movies' : 'TV_Series';
+                    this.showStatus(`⬇️ Preparing batch download for ${this.results.length} items...`, 'info');
+
+                    try {
+                        const zip = new JSZip();
+                        
+                        for (let i = 0; i < this.results.length; i++) {
+                            const item = this.results[i];
+                            this.showStatus(`Processing ${i + 1}/${this.results.length}: ${item.title || item.name}`, 'info');
+                            
+                            const folderName = this.sanitizeFilename(
+                                `${item.title || item.name} (${item.release_date?.substring(0, 4) || item.first_air_date?.substring(0, 4) || 'Unknown'})`
+                            );
+                            
+                            // Add info files
+                            const infoText = item.title ? this.createMovieInfoText(item) : this.createSeriesInfoText(item);
+                            zip.file(`${itemType}/${folderName}/${item.title ? 'movie' : 'series'}_info.txt`, infoText);
+                            
+                            if (item.name && item.all_episodes) {
+                                const episodesText = this.createEpisodesListText(item.all_episodes);
+                                zip.file(`${itemType}/${folderName}/episodes_list.txt`, episodesText);
+                            }
+                            
+                            await new Promise(resolve => setTimeout(resolve, 100));
+                        }
+                        
+                        const content = await zip.generateAsync({type: 'blob'});
+                        saveAs(content, `${itemType}_Collection_${new Date().toISOString().split('T')[0]}.zip`);
+                        
+                        this.showStatus(`✅ Downloaded collection of ${this.results.length} ${itemType.toLowerCase()}`, 'success');
+                    } catch (error) {
+                        console.error('Batch download error:', error);
+                        this.showStatus('Batch download failed', 'error');
+                    } finally {
+                        this.loading = false;
+                    }
+                },
+
+                createMovieInfoText(movie) {
+                    const separator = '='.repeat(60);
+                    const date = new Date().toLocaleString();
+                    
+                    return `${separator}
+MOVIE INFORMATION
+${separator}
+
+TITLE: ${movie.title || 'N/A'}
+ORIGINAL TITLE: ${movie.original_title || 'N/A'}
+YEAR: ${movie.release_date?.substring(0, 4) || 'N/A'}
+RUNTIME: ${movie.runtime || 'N/A'} minutes
+RATING: ${movie.vote_average?.toFixed(1) || 'N/A'}/10
+
+DIRECTOR: ${movie.director || 'N/A'}
+
+TOP 5 ACTORS: ${movie.actors?.join(', ') || 'N/A'}
+
+GENRES: ${movie.genres?.join(', ') || 'N/A'}
+
+DESCRIPTION:
+${'-'.repeat(40)}
+${movie.overview || 'No description available.'}
+
+${separator}
+Generated on: ${date}
+${separator}`;
+                },
+
+                createSeriesInfoText(series) {
+                    const separator = '='.repeat(60);
+                    const date = new Date().toLocaleString();
+                    
+                    return `${separator}
+TV SERIES INFORMATION
+${separator}
+
+TITLE: ${series.name || 'N/A'}
+ORIGINAL TITLE: ${series.original_name || 'N/A'}
+FIRST AIRED: ${series.first_air_date || 'N/A'}
+LAST AIRED: ${series.last_air_date || 'N/A'}
+STATUS: ${series.status || 'N/A'}
+RATING: ${series.vote_average?.toFixed(1) || 'N/A'}/10
+CLASSIFICATION: ${series.content_rating || 'N/A'}
+SEASONS: ${series.number_of_seasons || 'N/A'}
+TOTAL EPISODES: ${series.number_of_episodes || 'N/A'}
+EPISODE RUNTIME: ${series.episode_run_time?.join(', ') || 'N/A'} minutes
+
+CREATED BY: ${series.created_by?.join(', ') || 'N/A'}
+NETWORKS: ${series.networks?.join(', ') || 'N/A'}
+
+GENRES: ${series.genres?.join(', ') || 'N/A'}
+
+DESCRIPTION:
+${'-'.repeat(40)}
+${series.overview || 'No description available.'}
+
+${separator}
+Generated on: ${date}
+${separator}`;
+                },
+
+                createEpisodesListText(episodes) {
+                    const separator = '='.repeat(60);
+                    const date = new Date().toLocaleString();
+                    let text = `${separator}\nEPISODES LIST\n${separator}\n\n`;
+                    
+                    let currentSeason = 0;
+                    for (const episode of episodes) {
+                        if (episode.season_number !== currentSeason) {
+                            if (currentSeason > 0) text += '\n';
+                            text += `SEASON ${episode.season_number}\n${'-'.repeat(20)}\n`;
+                            currentSeason = episode.season_number;
+                        }
+                        
+                        text += `Episode ${episode.episode_number}: ${episode.name || 'N/A'}\n`;
+                        text += `  Air Date: ${episode.air_date || 'N/A'}\n`;
+                        if (episode.runtime) {
+                            text += `  Runtime: ${episode.runtime} minutes\n`;
+                        }
+                        if (episode.vote_average) {
+                            text += `  Rating: ${episode.vote_average}/10\n`;
+                        }
+                        if (episode.overview && episode.overview.length > 10) {
+                            const summary = episode.overview.substring(0, 100);
+                            text += `  Summary: ${summary}${episode.overview.length > 100 ? '...' : ''}\n`;
+                        }
+                        text += '\n';
+                    }
+                    
+                    text += `${separator}\nGenerated on: ${date}\n${separator}`;
+                    return text;
+                },
+
+                async fetchImage(url) {
+                    const response = await fetch(url);
+                    return await response.blob();
+                },
+
+                sanitizeFilename(filename) {
+                    return filename.replace(/[<>:"/\\|?*]/g, '').trim();
+                },
+
+                sortResults() {
+                    this.results.sort((a, b) => (b.vote_average || 0) - (a.vote_average || 0));
+                    this.showStatus('Results sorted by rating', 'info');
+                },
+
+                clearAll() {
+                    this.searchQuery = '';
+                    this.results = [];
+                    this.selectedItem = null;
+                    this.showStatus('All data cleared', 'info');
+                },
+
+                showStatus(message, type = 'info') {
+                    this.statusMessage = message;
+                    this.statusType = type;
+                    
+                    if (type === 'error') {
+                        console.error(message);
+                    }
+                    
+                    if (!this.loading) {
+                        setTimeout(() => {
+                            if (this.statusMessage === message) {
+                                this.statusMessage = '';
+                            }
+                        }, 5000);
+                    }
+                }
+            }
+        }
+    </script>
+</body>
+</html>
